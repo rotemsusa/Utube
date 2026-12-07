@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מקליט יוטיוב</title>
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --fg:#e8eaf0; --muted:#8a90a0; --red:#e5484d; --green:#30a46c; --line:#2a2f3a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,"Segoe UI",Arial,sans-serif; background:var(--bg); color:var(--fg); display:flex; justify-content:center; padding:28px 16px; }
+  .wrap { width:100%; max-width:900px; }
+  h1 { margin:0 0 4px; font-size:26px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  input[type=text] { flex:1; min-width:220px; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:10px; padding:12px; font-size:16px; direction:ltr; text-align:left; }
+  input.small { flex:0 0 90px; min-width:0; padding:8px; font-size:15px; text-align:center; }
+  select { background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:8px; padding:7px; }
+  label { display:flex; align-items:center; gap:6px; }
+  button { border:0; border-radius:10px; padding:12px 20px; font-size:16px; font-weight:600; cursor:pointer; color:#fff; background:#3a3f4b; }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  #load { background:#2f6fe4; }
+  #rec { background:var(--red); }
+  #playerBox { position:relative; width:100%; aspect-ratio:16/9; background:#000; border-radius:10px; overflow:hidden; isolation:isolate; }
+  #playerBox iframe, #player { position:absolute; inset:0; width:100%; height:100%; border:0; }
+  #placeholder { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:var(--muted); }
+  #timer { font-variant-numeric:tabular-nums; font-size:20px; margin-inline-start:auto; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--red); margin-inline-end:6px; visibility:hidden; animation:blink 1s infinite; }
+  .rec .dot { visibility:visible; }
+  @keyframes blink { 50% { opacity:.2; } }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; margin-top:10px; }
+  .bar div { height:100%; width:0; background:var(--red); transition:width .25s linear; }
+  .muted { color:var(--muted); font-size:14px; }
+  .err { color:var(--red); }
+  .list a { display:flex; justify-content:space-between; gap:10px; color:var(--fg); text-decoration:none; padding:10px 12px; border:1px solid var(--line); border-radius:8px; margin-top:8px; }
+  .list a:hover { border-color:var(--green); }
+  ol { margin:6px 0 0; padding-inline-start:20px; color:var(--muted); font-size:14px; line-height:1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>מקליט יוטיוב</h1>
+  <p class="sub">מדביקים קישור, לוחצים "הקלט", וההקלטה נעצרת לבד כשהסרטון נגמר. רק הנגן מוקלט, בלי שאר המסך.</p>
+
+  <div class="card">
+    <div class="row">
+      <input type="text" id="url" placeholder="https://www.youtube.com/watch?v=...">
+      <button id="load">טען</button>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <label>מ־ <input type="text" class="small" id="from" placeholder="0:00"></label>
+      <label>עד <input type="text" class="small" id="to" placeholder="סוף"></label>
+      <label>איכות:
+        <select id="quality">
+          <option value="4000000">רגילה</option>
+          <option value="8000000" selected>גבוהה</option>
+          <option value="16000000">גבוהה מאוד</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div id="playerBox"><div id="placeholder">הדבק קישור ולחץ "טען"</div><div id="player"></div></div>
+    <div class="bar"><div id="progress"></div></div>
+    <div class="row" id="controls" style="margin-top:14px">
+      <button id="rec" disabled>● הקלט</button>
+      <button id="stop" disabled>■ עצור</button>
+      <span id="timer"><span class="dot"></span>00:00</span>
+    </div>
+    <p class="muted" id="status">מחכה לקישור.</p>
+    <div class="list" id="list"></div>
+  </div>
+
+  <div class="card">
+    <strong>איך זה עובד</strong>
+    <ol>
+      <li>אחרי "הקלט" כרום ישאל אם לשתף את הלשונית הזו. מאשרים ומשאירים את "שתף גם אודיו" מסומן.</li>
+      <li>הדף חותך את ההקלטה בדיוק למסגרת הנגן, מריץ את הסרטון מנקודת ההתחלה, ועוצר את ההקלטה בזמן טעינה כדי שלא יהיו קפיצות.</li>
+      <li>בסוף הסרטון (או בזמן "עד") הקובץ יורד אוטומטית.</li>
+    </ol>
+    <p class="muted">עובד בכרום ובאדג׳ במחשב. צריך להריץ מכתובת אינטרנט (GitHub Pages או localhost), לא מקובץ שנפתח בלחיצה כפולה, כי יוטיוב חוסם הטמעה בלי כתובת. לאיכות הכי טובה: הגדל את חלון הדפדפן, בחר איכות גבוהה בגלגל השיניים של הנגן, והרחק את העכבר מהנגן בזמן ההקלטה.</p>
+  </div>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+const $ = id => document.getElementById(id);
+let player, apiReady = false, videoId = null;
+let recorder, chunks = [], stream, tick, watch, t0 = 0, elapsed = 0, startSec = 0, endSec = null, armed = false, title = 'youtube';
+
+window.onYouTubeIframeAPIReady = () => { apiReady = true; };
+
+const setStatus = (msg, err) => { $('status').textContent = msg; $('status').className = err ? 'muted err' : 'muted'; };
+const fmt = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : String(m).padStart(2, '0')) + ':' + String(x).padStart(2, '0'); };
+function parseTime(v) {
+  v = (v || '').trim(); if (!v) return null;
+  if (/^\d+$/.test(v)) return +v;
+  return v.split(':').reduce((a, p) => a * 60 + (+p || 0), 0);
+}
+function parseYouTube(url) {
+  url = url.trim();
+  if (/^[\w-]{11}$/.test(url)) return { id: url, t: 0 };
+  try {
+    const u = new URL(url.startsWith('http') ? url : 'https://' + url);
+    let id = null;
+    if (u.hostname.includes('youtu.be')) id = u.pathname.slice(1);
+    else if (u.searchParams.get('v')) id = u.searchParams.get('v');
+    else { const m = u.pathname.match(/\/(shorts|embed|live|v)\/([\w-]{11})/); if (m) id = m[2]; }
+    const t = u.searchParams.get('t') || u.searchParams.get('start');
+    let ts = 0;
+    if (t) { const m = t.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?/); ts = (+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0); }
+    return id && /^[\w-]{11}$/.test(id.slice(0, 11)) ? { id: id.slice(0, 11), t: ts } : null;
+  } catch { return null; }
+}
+
+function load() {
+  const p = parseYouTube($('url').value);
+  if (!p) return setStatus('זה לא נראה כמו קישור של יוטיוב.', true);
+  if (!apiReady) return setStatus('נגן יוטיוב עדיין נטען, נסה שוב בעוד שנייה.', true);
+  videoId = p.id;
+  if (p.t && !$('from').value) $('from').value = fmt(p.t);
+  $('placeholder').style.display = 'none';
+  if (player) { player.cueVideoById(videoId); return; }
+  player = new YT.Player('player', {
+    videoId,
+    playerVars: { controls: 1, rel: 0, modestbranding: 1, iv_load_policy: 3, playsinline: 1, origin: location.origin },
+    events: {
+      onReady: () => { $('rec').disabled = false; setStatus('מוכן להקלטה.'); },
+      onStateChange: onState,
+      onError: e => setStatus('יוטיוב לא מאפשר להציג את הסרטון הזה כאן (קוד ' + e.data + '). חלק מהסרטונים חסומים להטמעה.', true)
+    }
+  });
+}
+
+function onState(e) {
+  if (!recorder || recorder.state === 'inactive') return;
+  const S = YT.PlayerState;
+  if (e.data === S.PLAYING) {
+    if (armed) { armed = false; recorder.start(1000); t0 = Date.now(); setStatus('מקליט...'); $('controls').classList.add('rec'); }
+    else if (recorder.state === 'paused') { recorder.resume(); t0 = Date.now(); $('controls').classList.add('rec'); setStatus('מקליט...'); }
+  } else if (e.data === S.BUFFERING || e.data === S.PAUSED) {
+    if (recorder.state === 'recording') { recorder.pause(); elapsed += Date.now() - t0; $('controls').classList.remove('rec'); setStatus(e.data === S.BUFFERING ? 'טוען... ההקלטה מושהית עד שהסרטון ימשיך.' : 'מושהה — לחץ Play בנגן כדי להמשיך.'); }
+  } else if (e.data === S.ENDED) {
+    stop();
+  }
+}
+
+function pickMime() {
+  const types = ['video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return types.find(t => MediaRecorder.isTypeSupported(t)) || '';
+}
+
+async function record() {
+  if (!navigator.mediaDevices?.getDisplayMedia) return setStatus('הדפדפן לא תומך בהקלטה. השתמש בכרום או אדג׳ במחשב.', true);
+  startSec = parseTime($('from').value) || 0;
+  endSec = parseTime($('to').value);
+  const dur = player.getDuration();
+  if (endSec != null && endSec <= startSec) return setStatus('זמן הסיום חייב להיות אחרי זמן ההתחלה.', true);
+
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 30, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      audio: { suppressLocalAudioPlayback: false, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      preferCurrentTab: true,
+      selfBrowserSurface: 'include',
+      systemAudio: 'include'
+    });
+  } catch (e) { return setStatus(e.name === 'NotAllowedError' ? 'ההקלטה בוטלה.' : 'שגיאה: ' + e.message, e.name !== 'NotAllowedError'); }
+
+  const vTrack = stream.getVideoTracks()[0];
+  if (vTrack.getSettings().displaySurface && vTrack.getSettings().displaySurface !== 'browser') {
+    setStatus('שים לב: נבחר מסך/חלון ולא הלשונית הזו, אז ההקלטה לא תיחתך לנגן.');
+  }
+  // חיתוך ההקלטה למסגרת הנגן בלבד (Region Capture, כרום 104+)
+  if (window.CropTarget && vTrack.cropTo) {
+    try { await vTrack.cropTo(await CropTarget.fromElement($('playerBox'))); }
+    catch (e) { console.warn('crop failed', e); }
+  }
+  if (!stream.getAudioTracks().length) setStatus('לא שותף אודיו — ההקלטה תהיה בלי צליל. (סמן "שתף אודיו" בחלון השיתוף)');
+  vTrack.addEventListener('ended', stop);
+
+  title = (player.getVideoData()?.title || videoId).replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 80) || 'youtube';
+  recorder = new MediaRecorder(stream, { mimeType: pickMime(), videoBitsPerSecond: +$('quality').value, audioBitsPerSecond: 192000 });
+  chunks = []; elapsed = 0;
+  recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+  recorder.onstop = save;
+  armed = true; // ההקלטה מתחילה רק כשהסרטון באמת מתנגן
+
+  $('rec').disabled = true; $('stop').disabled = false; $('load').disabled = true;
+  setStatus('מתחיל...');
+  await new Promise(r => setTimeout(r, 400)); // לתת לחלון השיתוף להיסגר
+  player.seekTo(startSec, true);
+  player.playVideo();
+  if (player.getPlayerState() === YT.PlayerState.PLAYING) onState({ data: YT.PlayerState.PLAYING });
+
+  const end = endSec ?? dur;
+  tick = setInterval(() => {
+    const rec = elapsed + (recorder?.state === 'recording' ? Date.now() - t0 : 0);
+    $('timer').innerHTML = '<span class="dot"></span>' + fmt(rec / 1000);
+    const cur = player.getCurrentTime();
+    if (end > startSec) $('progress').style.width = Math.min(100, (cur - startSec) / (end - startSec) * 100) + '%';
+    if (endSec != null && cur >= endSec) stop();
+  }, 200);
+}
+
+function stop() {
+  if (!recorder || recorder.state === 'inactive') { if (armed) { armed = false; cleanup(); setStatus('בוטל.'); } return; }
+  player?.pauseVideo();
+  recorder.stop();
+}
+
+function cleanup() {
+  clearInterval(tick);
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  $('controls').classList.remove('rec');
+  $('rec').disabled = !player; $('stop').disabled = true; $('load').disabled = false;
+}
+
+function save() {
+  const type = recorder.mimeType || 'video/webm';
+  const ext = type.includes('mp4') ? 'mp4' : 'webm';
+  const blob = new Blob(chunks, { type });
+  recorder = null;
+  cleanup();
+  if (!blob.size) return setStatus('לא הוקלט כלום.', true);
+  const url = URL.createObjectURL(blob);
+  const name = title + '.' + ext;
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  a.innerHTML = '<span>⬇ ' + name.replace(/</g, '&lt;') + '</span><span class="muted">' + $('timer').textContent + ' · ' + (blob.size / 1048576).toFixed(1) + ' MB</span>';
+  $('list').prepend(a);
+  a.click();
+  $('progress').style.width = '100%';
+  setStatus('נשמר! הקובץ ירד, ואפשר להוריד שוב מהרשימה.');
+}
+
+$('load').onclick = load;
+$('url').addEventListener('keydown', e => e.key === 'Enter' && load());
+$('url').addEventListener('paste', () => setTimeout(load, 50));
+$('rec').onclick = record;
+$('stop').onclick = stop;
+</script>
+</body>
+</html>
